@@ -21,6 +21,7 @@
 #include <linux/export.h>
 #include <linux/kernel.h>
 #include <linux/stddef.h>
+#include <linux/timelm_bootlog.h>
 #include <linux/ioport.h>
 #include <linux/io.h>
 #include <asm/early_ioremap.h>
@@ -392,8 +393,11 @@ void __init setup_arch(char **cmdline_p)
 
 	request_standard_resources();
 	timelm_early_pmsg('H');
+	timelm_pmsg_start();
 
 	early_ioremap_reset();
+	if (timelm_pmsg_active())
+		pr_info("TL3: before PSCI\n");
 
 	if (acpi_disabled)
 		psci_dt_init();
@@ -402,6 +406,8 @@ void __init setup_arch(char **cmdline_p)
 
 	cpu_read_bootcpu_ops();
 	smp_init_cpus();
+	if (timelm_pmsg_active())
+		pr_info("TL3: CPU discovery complete\n");
 	smp_build_mpidr_hash();
 
 	/* Init percpu seeds for random tags after cpus are set up. */

@@ -21,6 +21,7 @@
 #include <linux/tty.h>
 #include <linux/tty_driver.h>
 #include <linux/console.h>
+#include <linux/timelm_bootlog.h>
 #include <linux/init.h>
 #include <linux/jiffies.h>
 #include <linux/nmi.h>
@@ -668,6 +669,98 @@ static void inline save_process(struct printk_log *msg) { }
 static size_t inline print_process(const struct printk_log *msg, char *buf) { return 0; }
 #endif
 
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+#include <asm/early_ioremap.h>
+#include <linux/io.h>
+
+/*
+ * Diagnostic image for the verified rev 1.02 pmsg layout only. Hold two
+ * boot fixmap slots from setup_arch to ramoops_probe. The tail is bounded
+ * and never wraps. The printk lock also serializes the handover.
+ */
+static u8 __iomem *tl_hdr, *tl_tail;
+static u32 tl_base, tl_room, tl_used;
+
+bool timelm_pmsg_active(void)
+{
+	return READ_ONCE(tl_tail) != NULL;
+}
+
+void __init timelm_pmsg_start(void)
+{
+	const phys_addr_t pmsg = 0xb0080000;
+	const u32 cap = 0x200000 - 12;
+	u8 __iomem *hdr, *tail;
+	u32 pos;
+
+	hdr = early_ioremap(pmsg, 12);
+	if (!hdr)
+		return;
+	pos = readl_relaxed(hdr + 4);
+	if (readl_relaxed(hdr) != 0x43474244 ||
+	    readl_relaxed(hdr + 8) != pos || pos >= cap)
+		goto fail;
+	tl_room = min_t(u32, cap - pos, 128 * 1024);
+	tail = early_ioremap(pmsg + 12 + pos, tl_room);
+	if (!tail)
+		goto fail;
+	tl_base = pos;
+	tl_hdr = hdr;
+	WRITE_ONCE(tl_tail, tail);
+	pr_emerg("TL3: printk capture online after H\n");
+	return;
+fail:
+	early_iounmap(hdr, 12);
+}
+
+/* Called with logbuf_lock held. No allocations, printing or extra locks. */
+static void notrace timelm_copy_log(const char *text, u16 len)
+{
+	u8 __iomem *dst;
+	u32 i;
+
+	if (!tl_tail || !len || len + 1 > tl_room - tl_used)
+		return;
+	dst = tl_tail + tl_used;
+	for (i = 0; i < len; i++)
+		writeb_relaxed(text[i], dst + i);
+	writeb_relaxed('\n', dst + len);
+	tl_used += len + 1;
+	dsb(sy);
+	writel_relaxed(tl_base + tl_used, tl_hdr + 8);
+	writel_relaxed(tl_base + tl_used, tl_hdr + 4);
+	dsb(sy);
+}
+
+/* Only the first call unmaps boot slots, before init memory is freed. */
+void __ref timelm_pmsg_stop(void)
+{
+	unsigned long flags;
+	u8 __iomem *tail;
+
+	if (!timelm_pmsg_active())
+		return;
+	logbuf_lock_irqsave(flags);
+	tail = tl_tail;
+	WRITE_ONCE(tl_tail, NULL);
+	logbuf_unlock_irqrestore(flags);
+	if (tail) {
+		early_iounmap(tail, tl_room);
+		early_iounmap(tl_hdr, 12);
+	}
+}
+
+static int __init timelm_log_cleanup(void)
+{
+	/* Release slots even if the device never binds. */
+	timelm_pmsg_stop();
+	return 0;
+}
+subsys_initcall_sync(timelm_log_cleanup);
+#else
+static inline void timelm_copy_log(const char *text, u16 len) { }
+#endif
+
 /* insert record into the buffer, discard old ones, update heads */
 static int log_store(int facility, int level,
 		     enum log_flags flags, u64 ts_nsec,
@@ -677,6 +770,8 @@ static int log_store(int facility, int level,
 	struct printk_log *msg;
 	u32 size, pad_len;
 	u16 trunc_msg_len = 0;
+
+	timelm_copy_log(text, text_len);
 
 	/* number of '\0' padding bytes to next message */
 	size = msg_used_size(text_len, dict_len, &pad_len);

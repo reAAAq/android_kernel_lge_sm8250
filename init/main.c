@@ -23,6 +23,7 @@
 #include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/ioport.h>
+#include <linux/timelm_bootlog.h>
 #include <linux/init.h>
 #include <linux/initrd.h>
 #include <linux/bootmem.h>
@@ -610,6 +611,8 @@ asmlinkage __visible void __init start_kernel(void)
 	 * kmem_cache_init()
 	 */
 	setup_log_buf(0);
+	if (timelm_pmsg_active())
+		pr_info("TL3: log buffer ready\n");
 	vfs_caches_init_early();
 	sort_main_extable();
 	trap_init();
@@ -629,6 +632,8 @@ asmlinkage __visible void __init start_kernel(void)
 	 * time - but meanwhile we still have a functioning scheduler.
 	 */
 	sched_init();
+	if (timelm_pmsg_active())
+		pr_info("TL3: scheduler ready\n");
 	/*
 	 * Disable preemption - early bootup scheduling is extremely
 	 * fragile until we cpu_idle() for the first time.
@@ -653,6 +658,8 @@ asmlinkage __visible void __init start_kernel(void)
 	workqueue_init_early();
 
 	rcu_init();
+	if (timelm_pmsg_active())
+		pr_info("TL3: RCU ready\n");
 
 	/* Trace events are available after this */
 	trace_init();
@@ -664,6 +671,8 @@ asmlinkage __visible void __init start_kernel(void)
 	/* init some links before init_ISA_irqs() */
 	early_irq_init();
 	init_IRQ();
+	if (timelm_pmsg_active())
+		pr_info("TL3: IRQ ready\n");
 	tick_init();
 	rcu_init_nohz();
 	init_timers();
@@ -671,6 +680,8 @@ asmlinkage __visible void __init start_kernel(void)
 	softirq_init();
 	timekeeping_init();
 	time_init();
+	if (timelm_pmsg_active())
+		pr_info("TL3: timers ready\n");
 
 	/* This must be after timekeeping is initialized */
 	random_init();
@@ -915,6 +926,8 @@ int __init_or_module do_one_initcall(initcall_t fn)
 	if (initcall_blacklisted(fn))
 		return -EPERM;
 
+	if (timelm_pmsg_active())
+		pr_info("TL3: initcall %pS\n", fn);
 	do_trace_initcall_start(fn);
 	ret = fn();
 	do_trace_initcall_finish(fn, ret);
@@ -1166,6 +1179,8 @@ static noinline void __init kernel_init_freeable(void)
 	cad_pid = get_pid(task_pid(current));
 
 	smp_prepare_cpus(setup_max_cpus);
+	if (timelm_pmsg_active())
+		pr_info("TL3: SMP prepared\n");
 
 	workqueue_init();
 

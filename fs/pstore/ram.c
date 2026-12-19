@@ -22,6 +22,7 @@
 
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
+#include <linux/timelm_bootlog.h>
 #include <linux/kernel.h>
 #include <linux/err.h>
 #include <linux/module.h>
@@ -736,6 +737,11 @@ static int ramoops_probe(struct platform_device *pdev)
 	size_t dump_mem_sz;
 	phys_addr_t paddr;
 	int err = -EINVAL;
+
+	if (timelm_pmsg_active()) {
+		pr_info("TL3: handing off to ramoops\n");
+		timelm_pmsg_stop();
+	}
 
 	if (dev_of_node(dev) && !pdata) {
 		pdata = &pdata_local;
