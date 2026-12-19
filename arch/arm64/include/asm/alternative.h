@@ -65,6 +65,22 @@ static inline void apply_alternatives_module(void *start, size_t length) { }
  *
  * Alternatives with callbacks do not generate replacement instructions.
  */
+/*
+ * Clang 22 IAS can misplace relocations following the paired .org
+ * directives in inline alternatives. Check lengths without moving the
+ * location counter. Retain the older assembler path for other builds.
+ */
+#if defined(CONFIG_AS_IS_LLVM) && CONFIG_CLANG_VERSION >= 220000
+#define __ALT_CHECK_LENGTH						\
+	".if (664b-663b) != (662b-661b)\n\t"				\
+	".error \"arm64 alternative length mismatch\"\n\t"		\
+	".endif\n"
+#else
+#define __ALT_CHECK_LENGTH						\
+	".org	. - (664b-663b) + (662b-661b)\n\t"			\
+	".org	. - (662b-661b) + (664b-663b)\n"
+#endif
+
 #define __ALTERNATIVE_CFG(oldinstr, newinstr, feature, cfg_enabled)	\
 	".if "__stringify(cfg_enabled)" == 1\n"				\
 	"661:\n\t"							\
@@ -78,8 +94,7 @@ static inline void apply_alternatives_module(void *start, size_t length) { }
 	newinstr "\n"							\
 	"664:\n\t"							\
 	".popsection\n\t"						\
-	".org	. - (664b-663b) + (662b-661b)\n\t"			\
-	".org	. - (662b-661b) + (664b-663b)\n"			\
+	__ALT_CHECK_LENGTH						\
 	".endif\n"
 
 #define __ALTERNATIVE_CFG_CB(oldinstr, feature, cfg_enabled, cb)	\
