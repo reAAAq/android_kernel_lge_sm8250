@@ -577,6 +577,9 @@ asmlinkage __visible void __init start_kernel(void)
 	page_address_init();
 	pr_notice("%s", linux_banner);
 	setup_arch(&command_line);
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: setup_arch complete\n");
+#endif
 	mm_init_cpumask(&init_mm);
 	setup_command_line(command_line);
 	setup_nr_cpu_ids();
@@ -611,6 +614,9 @@ asmlinkage __visible void __init start_kernel(void)
 	sort_main_extable();
 	trap_init();
 	mm_init();
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: mm_init complete\n");
+#endif
 
 	ftrace_init();
 
@@ -689,6 +695,9 @@ asmlinkage __visible void __init start_kernel(void)
 	 * this. But we do want output early, in case something goes wrong.
 	 */
 	console_init();
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: console_init complete\n");
+#endif
 	if (panic_later)
 		panic("Too many boot %s vars at `%s'", panic_later,
 		      panic_param);
@@ -1027,6 +1036,9 @@ void __init load_default_modules(void)
 static int run_init_process(const char *init_filename)
 {
 	argv_init[0] = init_filename;
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: exec init\n");
+#endif
 	pr_info("Run %s as init process\n", init_filename);
 	return do_execve(getname_kernel(init_filename),
 		(const char __user *const __user *)argv_init,
@@ -1163,6 +1175,9 @@ static noinline void __init kernel_init_freeable(void)
 	lockup_detector_init();
 
 	smp_init();
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: SMP online\n");
+#endif
 	sched_init_smp();
 
 	page_alloc_init_late();
@@ -1170,6 +1185,9 @@ static noinline void __init kernel_init_freeable(void)
 	page_ext_init();
 
 	do_basic_setup();
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: initcalls complete\n");
+#endif
 
 	/* Open the /dev/console on the rootfs, this should never fail */
 	if (ksys_open((const char __user *) "/dev/console", O_RDWR, 0) < 0)

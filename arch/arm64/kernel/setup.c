@@ -22,6 +22,8 @@
 #include <linux/kernel.h>
 #include <linux/stddef.h>
 #include <linux/ioport.h>
+#include <linux/io.h>
+#include <asm/early_ioremap.h>
 #include <linux/delay.h>
 #include <linux/initrd.h>
 #include <linux/console.h>
@@ -296,6 +298,41 @@ u64 __cpu_logical_map[NR_CPUS] = { [0 ... NR_CPUS-1] = INVALID_HWID };
 
 void __init __weak init_random_pool(void) { }
 
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+/* Until ramoops takes over, use fixmap slots for just the header and tail. */
+static void __init timelm_early_pmsg(char stage)
+{
+	const phys_addr_t pmsg = 0xb0080000;
+	char mark[] = "\nTL2:?!\n";
+	u8 __iomem *hdr, *tail;
+	u32 pos;
+	int i;
+
+	hdr = early_ioremap(pmsg, 12);
+	if (!hdr)
+		return;
+	pos = readl_relaxed(hdr + 4);
+	if (readl_relaxed(hdr) != 0x43474244 ||
+	    readl_relaxed(hdr + 8) != pos || pos > 0x200000 - 12 - 8)
+		goto out;
+	tail = early_ioremap(pmsg + 12 + pos, 8);
+	if (!tail)
+		goto out;
+	mark[5] = stage;
+	for (i = 0; i < 8; i++)
+		writeb_relaxed(mark[i], tail + i);
+	dsb(sy);
+	writel_relaxed(pos + 8, hdr + 8);
+	writel_relaxed(pos + 8, hdr + 4);
+	dsb(sy);
+	early_iounmap(tail, 8);
+out:
+	early_iounmap(hdr, 12);
+}
+#else
+static inline void timelm_early_pmsg(char stage) { }
+#endif
+
 void __init setup_arch(char **cmdline_p)
 {
 	init_mm.start_code = (unsigned long) _text;
@@ -307,8 +344,10 @@ void __init setup_arch(char **cmdline_p)
 
 	early_fixmap_init();
 	early_ioremap_init();
+	timelm_early_pmsg('C');
 
 	setup_machine_fdt(__fdt_pointer);
+	timelm_early_pmsg('D');
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the
@@ -333,8 +372,10 @@ void __init setup_arch(char **cmdline_p)
 	xen_early_init();
 	efi_init();
 	arm64_memblock_init();
+	timelm_early_pmsg('E');
 
 	paging_init();
+	timelm_early_pmsg('F');
 
 	acpi_table_upgrade();
 
@@ -345,10 +386,12 @@ void __init setup_arch(char **cmdline_p)
 		unflatten_device_tree();
 
 	bootmem_init();
+	timelm_early_pmsg('G');
 
 	kasan_init();
 
 	request_standard_resources();
+	timelm_early_pmsg('H');
 
 	early_ioremap_reset();
 

@@ -116,13 +116,70 @@ pe_header:
 	 *  x24        __primary_switch() .. relocate_kernel()
 	 *                                        current RELR displacement
 	 */
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+/*
+ * timelm rev 1.02 diagnostic image only. Before the MMU, append eight
+ * bytes to the existing non-wrapped DBGC pmsg ring. No stack or calls.
+ * Preserve firmware arguments, x21 (FDT) and x23 (load offset).
+ * 0xb0000000 + 256 KiB console + 256 KiB ftrace, 2 MiB pmsg, no ECC.
+ */
+	.macro	timelm_early_mark, stage
+	movz	w9, #0xb008, lsl #16
+	ldr	w10, [x9]
+	movz	w11, #0x4244
+	movk	w11, #0x4347, lsl #16
+	cmp	w10, w11
+	b.eq	.Ltlvalid\@
+	/* A cold start may present a completely empty header. */
+	cbnz	w10, .Ltlend\@
+	ldr	w10, [x9, #4]
+	cbnz	w10, .Ltlend\@
+	ldr	w10, [x9, #8]
+	cbnz	w10, .Ltlend\@
+	str	w11, [x9]
+.Ltlvalid\@:
+	ldr	w10, [x9, #4]
+	ldr	w11, [x9, #8]
+	cmp	w10, w11
+	b.ne	.Ltlend\@
+	mov	w11, #0x200000
+	sub	w11, w11, #20
+	cmp	w10, w11
+	b.hi	.Ltlend\@
+	add	x11, x9, #12
+	add	x11, x11, x10
+	adr	x12, .Ltldata\@
+	mov	w13, #8
+.Ltlloop\@:
+	ldrb	w14, [x12], #1
+	strb	w14, [x11], #1
+	subs	w13, w13, #1
+	b.ne	.Ltlloop\@
+	dsb	sy
+	add	w10, w10, #8
+	str	w10, [x9, #8]
+	str	w10, [x9, #4]
+	dsb	sy
+	b	.Ltlend\@
+.Ltldata\@:
+	.ascii	"\nTL2:\stage!\n"
+.Ltlend\@:
+	.endm
+#endif
+
 ENTRY(stext)
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	timelm_early_mark A
+#endif
 	bl	preserve_boot_args
 	bl	el2_setup			// Drop to EL1, w0=cpu_boot_mode
 	adrp	x23, __PHYS_OFFSET
 	and	x23, x23, MIN_KIMG_ALIGN - 1	// KASLR offset, defaults to 0
 	bl	set_cpu_boot_mode_flag
 	bl	__create_page_tables
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	timelm_early_mark B
+#endif
 	/*
 	 * The following calls CPU setup code, see arch/arm64/mm/proc.S for
 	 * details.

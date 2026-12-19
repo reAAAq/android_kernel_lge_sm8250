@@ -821,6 +821,11 @@ static int ramoops_probe(struct platform_device *pdev)
 	if (err)
 		goto fail_init_mprz;
 
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	/* Start a fresh pmsg after the driver has saved the early records. */
+	if (cxt->mprz)
+		persistent_ram_write(cxt->mprz, "\nTL2:R!\n", 8);
+#endif
 	cxt->pstore.data = cxt;
 #ifdef CONFIG_LGE_HANDLE_PANIC
 	if (cxt->console_size)
@@ -870,6 +875,9 @@ static int ramoops_probe(struct platform_device *pdev)
 	 * Update the module parameter variables as well so they are visible
 	 * through /sys/module/ramoops/parameters/
 	 */
+#ifdef CONFIG_MACH_KONA_TIMELM_LAO_COM
+	pr_emerg("TL2: ramoops registered\n");
+#endif
 	mem_size = pdata->mem_size;
 	mem_address = pdata->mem_address;
 	record_size = pdata->record_size;
