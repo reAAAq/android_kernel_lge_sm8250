@@ -1,0 +1,59 @@
+# LG V60 ThinQ kernel for CyanogenMod 7.2
+
+This repository tracks the ARM64 kernel for an experimental port of Android
+2.3.7 to the LG V60 ThinQ (`timelm`). The goal is to run the original 32-bit
+Gingerbread userspace on the Snapdragon 865 while retaining the LineageOS
+device drivers.
+
+## Status
+
+The initial branch preserves the upstream kernel source. The target kernel
+still needs a reproducible build and a boot test on the V60. No flashable
+release is available.
+
+## Source baseline
+
+| Component | Revision |
+| --- | --- |
+| Development branch | `cm-7.2-android-2.3.7` |
+| Device | LG V60 ThinQ · `timelm` · Qualcomm SM8250 |
+| Kernel | Linux 4.19.325 · ARM64 |
+| Upstream | [LineageOS 24.0 · Android 17](https://github.com/LineageOS/android_kernel_lge_sm8250/tree/e97fe6cc15ce6ab908f19bc13f853db34037af29) |
+| Base commit | [`e97fe6cc15ce`](https://github.com/LineageOS/android_kernel_lge_sm8250/commit/e97fe6cc15ce6ab908f19bc13f853db34037af29) |
+| Device configuration | [LineageOS timelm BoardConfig.mk](https://github.com/LineageOS/android_device_lge_timelm/blob/8edf676c4bd4d4a32ee692b315cf091428dcbef8/BoardConfig.mk) |
+| Target userspace | [CyanogenMod 7.2](https://github.com/CyanogenMod/android/tree/gb-release-7.2) · Android 2.3.7 · API 10 · ARMv7-A |
+
+## Checkout
+
+Use a case-sensitive filesystem. Some upstream paths differ only in case.
+
+```sh
+git clone --branch cm-7.2-android-2.3.7 --single-branch \
+  https://github.com/reAAAq/android_kernel_lge_sm8250.git
+cd android_kernel_lge_sm8250
+```
+
+The device configuration selects [kona-perf_defconfig](arch/arm64/configs/vendor/kona-perf_defconfig)
+followed by [timelm.config](arch/arm64/configs/vendor/timelm.config).
+Keep the kernel toolchain and build output separate from the Gingerbread
+userspace build. The device expects an `Image.gz` kernel, a DTB in the boot
+image, and a separate DTBO image.
+
+## Validation plan
+
+1. Reproduce the upstream kernel, device trees and required modules. Confirm
+   early boot and USB diagnostics on the target hardware.
+2. Exercise static and dynamically linked ARM32 binaries, then verify Bionic
+   and Dalvik against the running kernel.
+3. Check Binder transaction layouts, service registration and file descriptor
+   passing. Gingerbread expects Binder protocol 7. The default kernel ABI
+   uses protocol 8. Verify both the protocol and the data structures.
+4. Test ashmem, logging, display buffers and touch input before attempting
+   hardware-accelerated rendering through KGSL.
+
+## Attribution and license
+
+This work builds on the Linux kernel and the LG SM8250 device support
+maintained by LineageOS and its contributors. See [COPYING](COPYING) and
+[LICENSES](LICENSES/) for license terms. The original [kernel README](README)
+and [documentation](Documentation/) remain available.
