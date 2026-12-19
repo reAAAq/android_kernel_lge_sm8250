@@ -20,6 +20,15 @@ config ANDROID_BINDER_IPC
 	  Android process, using Binder to identify, invoke and pass arguments
 	  between said processes.
 
+config ANDROID_BINDER_IPC_32BIT
+	bool "Use protocol 7 for a legacy ARM32-only Binder userspace"
+	depends on ANDROID_BINDER_IPC && ARM64 && COMPAT
+	default n
+	help
+	  Use the 32-bit Binder UAPI for all Binder contexts on an ARM64
+	  kernel. Only ARM32 clients using protocol 7 can use these devices.
+	  Leave this off for current Android and mixed ABI Binder clients.
+
 config ANDROID_BINDERFS
 	bool "Android Binderfs filesystem"
 	depends on ANDROID_BINDER_IPC

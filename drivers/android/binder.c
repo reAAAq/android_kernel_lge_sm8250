@@ -51,6 +51,7 @@
 
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
+#include <linux/compat.h>
 #include <linux/fdtable.h>
 #include <linux/file.h>
 #include <linux/freezer.h>
@@ -2490,7 +2491,7 @@ static bool binder_validate_fixup(struct binder_proc *proc,
 		 */
 		if ((last_bbo->flags & BINDER_BUFFER_FLAG_HAS_PARENT) == 0)
 			return false;
-		last_min_offset = last_bbo->parent_offset + sizeof(uintptr_t);
+		last_min_offset = last_bbo->parent_offset + sizeof(binder_uintptr_t);
 		buffer_offset = objects_start_offset +
 			sizeof(binder_size_t) * last_bbo->parent,
 		binder_alloc_copy_from_buffer(&proc->alloc, &last_obj_offset,
@@ -5251,6 +5252,10 @@ static long binder_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	/*pr_info("binder_ioctl: %d:%d %x %lx\n",
 			proc->pid, current->pid, cmd, arg);*/
 
+#ifdef CONFIG_ANDROID_BINDER_IPC_32BIT
+	if (!is_compat_task())
+		return -EOPNOTSUPP;
+#endif
 	binder_selftest_alloc(&proc->alloc);
 
 	trace_binder_ioctl(cmd, arg);
@@ -5505,6 +5510,10 @@ static int binder_mmap(struct file *filp, struct vm_area_struct *vma)
 	struct binder_proc *proc = filp->private_data;
 	const char *failure_string;
 
+#ifdef CONFIG_ANDROID_BINDER_IPC_32BIT
+	if (!is_compat_task() || vma->vm_end - 1 > U32_MAX)
+		return -EINVAL;
+#endif
 	if (proc->tsk != current->group_leader)
 		return -EINVAL;
 
@@ -5548,6 +5557,11 @@ static int binder_open(struct inode *nodp, struct file *filp)
 	struct binder_device *binder_dev;
 	struct binderfs_info *info;
 	struct dentry *binder_binderfs_dir_entry_proc = NULL;
+
+#ifdef CONFIG_ANDROID_BINDER_IPC_32BIT
+	if (!is_compat_task())
+		return -EOPNOTSUPP;
+#endif
 
 	binder_debug(BINDER_DEBUG_OPEN_CLOSE, "%s: %d:%d\n", __func__,
 		     current->group_leader->pid, current->pid);
@@ -6477,6 +6491,15 @@ static int __init binder_init(void)
 	struct hlist_node *tmp;
 	char *device_names = NULL;
 
+#ifdef CONFIG_ANDROID_BINDER_IPC_32BIT
+	BUILD_BUG_ON(BINDER_CURRENT_PROTOCOL_VERSION != 7);
+	BUILD_BUG_ON(sizeof(struct binder_write_read) != 24);
+	BUILD_BUG_ON(sizeof(struct binder_transaction_data) != 40);
+	BUILD_BUG_ON(sizeof(struct flat_binder_object) != 16);
+	BUILD_BUG_ON(sizeof(struct binder_fd_object) != 16);
+	BUILD_BUG_ON(offsetof(struct binder_transaction_data, data.ptr.offsets) != 36);
+	pr_info("protocol 7 for ARM32 clients only\n");
+#endif
 	ret = binder_alloc_shrinker_init();
 	if (ret)
 		return ret;

@@ -1,5 +1,8 @@
 ccflags-y += -I$(src)			# needed for trace events
 
+# Keep the driver, allocator, binderfs and their shared types in sync.
+ccflags-$(CONFIG_ANDROID_BINDER_IPC_32BIT) += -DBINDER_IPC_32BIT
+
 obj-$(CONFIG_ANDROID_BINDERFS)		+= binderfs.o
 obj-$(CONFIG_ANDROID_BINDER_IPC)	+= binder.o binder_alloc.o
 obj-$(CONFIG_ANDROID_BINDER_IPC_SELFTEST) += binder_alloc_selftest.o
