@@ -1,9 +1,11 @@
-# LG V60 ThinQ kernel for CyanogenMod 7.2
+# LG V60 ThinQ · LineageOS 24.0 kernel
 
-This repository tracks the ARM64 kernel for an experimental port of Android
-2.3.7 to the LG V60 ThinQ (`timelm`). The goal is to run the original 32-bit
-Gingerbread userspace on the Snapdragon 865 while retaining the LineageOS
-device drivers.
+**Linux 4.19.325 · ARM64 host kernel · Android 2.3.7 ARM32 userspace**
+
+This project adds a compatibility target to the Android 17 kernel used by
+LineageOS 24.0 on the LG V60 ThinQ (`timelm`). It aims to run CyanogenMod 7.2
+binaries natively on the Snapdragon 865 while keeping the device kernel,
+board support and Qualcomm drivers on their LineageOS baseline.
 
 ## Status
 
@@ -38,6 +40,21 @@ followed by [timelm.config](arch/arm64/configs/vendor/timelm.config).
 Keep the kernel toolchain and build output separate from the Gingerbread
 userspace build. The device expects an `Image.gz` kernel, a DTB in the boot
 image, and a separate DTBO image.
+
+## Compatibility boundary
+
+The branch name identifies the userspace target. Kernel development starts
+from the LineageOS commit above. Keep the stock kernel configuration available
+for regression tests and isolate any Gingerbread-specific settings in a
+separate configuration fragment.
+
+- **Execution:** use ARM64 compatibility mode for ARM32 executables. Validate
+  the original linker, Bionic and Dalvik before changing runtime code.
+- **IPC:** compare the Binder ABI used by each endpoint, including object
+  sizes and offsets. Any protocol 7 support must leave protocol 8 working
+  for clients that require it.
+- **Hardware:** retain the V60 display and KGSL drivers. Validate buffer
+  allocation, display and touch independently of GPU acceleration.
 
 ## Validation plan
 
