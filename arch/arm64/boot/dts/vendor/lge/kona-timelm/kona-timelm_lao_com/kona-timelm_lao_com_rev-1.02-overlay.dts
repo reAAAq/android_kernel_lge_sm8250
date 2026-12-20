@@ -44,3 +44,19 @@
 	qcom,pre-scaling = <1 1>;
     };
 };
+
+/* GPIO32 drives the active-low reset of the discrete WCD938x.
+ * The Kona TLMM pinmux driver has no "func2" selector for this pad.
+ * Keep the output-high/low configurations from the base pin states.
+ */
+&wcd938x_reset_active {
+	mux {
+		function = "gpio";
+	};
+};
+
+&wcd938x_reset_sleep {
+	mux {
+		function = "gpio";
+	};
+};
