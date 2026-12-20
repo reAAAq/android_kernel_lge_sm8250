@@ -2331,7 +2331,7 @@ static int swrm_get_logical_dev_num(struct swr_master *mstr, u64 dev_id,
 	int ret = -EINVAL;
 	struct swr_mstr_ctrl *swrm = swr_get_ctrl_data(mstr);
 	struct swr_device *swr_dev;
-	u32 num_dev = 0;
+	u32 num_dev = 0, last_status = 0;
 
 	if (!swrm) {
 		pr_err("%s: Invalid handle to swr controller\n",
@@ -2378,9 +2378,13 @@ static int swrm_get_logical_dev_num(struct swr_master *mstr, u64 dev_id,
 			}
 		}
 	}
-	if (ret)
-		dev_err(swrm->dev, "%s: device 0x%llx is not ready\n",
-			__func__, dev_id);
+	if (ret) {
+		if (num_dev)
+			last_status = swrm_get_device_status(swrm, num_dev);
+		dev_err_ratelimited(swrm->dev,
+			"%s: device 0x%llx not ready, slots=%u last_id=0x%llx last_status=%u\n",
+			__func__, dev_id, num_dev, id, last_status);
+	}
 
 	pm_runtime_mark_last_busy(swrm->dev);
 	pm_runtime_put_autosuspend(swrm->dev);
