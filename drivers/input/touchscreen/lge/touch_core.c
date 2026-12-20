@@ -1533,6 +1533,16 @@ out:
 	return ret;
 }
 
+static void touch_release_irq(struct touch_core_data *ts)
+{
+	touch_interrupt_control(ts->dev, INTERRUPT_DISABLE);
+	/* The threaded handler updates this IRQ-affine latency request. */
+	synchronize_irq(ts->irq);
+	if (pm_qos_request_active(&ts->pm_qos_req))
+		pm_qos_remove_request(&ts->pm_qos_req);
+	touch_free_irq(ts->irq, ts->dev);
+}
+
 static int touch_core_remove(struct platform_device *pdev)
 {
 	struct touch_core_data *ts;
@@ -1577,8 +1587,7 @@ static int touch_core_remove(struct platform_device *pdev)
 	destroy_workqueue(ts->wq);
 	device_init_wakeup(ts->dev, false);
 
-	touch_interrupt_control(ts->dev, INTERRUPT_DISABLE);
-	touch_free_irq(ts->irq, ts->dev);
+	touch_release_irq(ts);
 
 	input_unregister_device(ts->input);
 
@@ -1621,8 +1630,7 @@ static void touch_core_shutdown(struct platform_device *pdev)
 	if (ts->dev == NULL)
 		return;
 
-	touch_interrupt_control(ts->dev, INTERRUPT_DISABLE);
-	touch_free_irq(ts->irq, ts->dev);
+	touch_release_irq(ts);
 
 	if (ts->driver->shutdown)
 		ts->driver->shutdown(ts->dev);
