@@ -9,15 +9,15 @@ board support and Qualcomm drivers on their LineageOS baseline.
 
 ## Status
 
-The initial branch preserves the upstream kernel source. The target kernel
-still needs a reproducible build and a boot test on the V60. No flashable
-release is available.
+The development branch has booted the [CM7.2 device build](https://github.com/reAAAq/android_device_lge_timelm/tree/android-2.3.7/cm7.2)
+on a V60 rev 1.02. The upstream baseline is pinned below. The engineering
+boot image is specific to the test phone.
 
 ## Source baseline
 
 | Component | Revision |
 | --- | --- |
-| Development branch | `cm-7.2-android-2.3.7` |
+| Development branch | `android-2.3.7` |
 | Device | LG V60 ThinQ · `timelm` · Qualcomm SM8250 |
 | Kernel | Linux 4.19.325 · ARM64 |
 | Upstream | [LineageOS 24.0 · Android 17](https://github.com/LineageOS/android_kernel_lge_sm8250/tree/e97fe6cc15ce6ab908f19bc13f853db34037af29) |
@@ -30,7 +30,7 @@ release is available.
 Use a case-sensitive filesystem. Some upstream paths differ only in case.
 
 ```sh
-git clone --branch cm-7.2-android-2.3.7 --single-branch \
+git clone --branch android-2.3.7 --single-branch \
   https://github.com/reAAAq/android_kernel_lge_sm8250.git
 cd android_kernel_lge_sm8250
 ```
