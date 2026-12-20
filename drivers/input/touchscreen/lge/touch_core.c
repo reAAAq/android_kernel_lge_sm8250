@@ -1451,7 +1451,6 @@ static int touch_core_probe_normal(struct platform_device *pdev)
 
 	return 0;
 error_request_irq:
-	touch_free_irq(ts->irq, ts->dev);
 	pm_qos_remove_request(&ts->pm_qos_req);
 error_init_input:
 	if (ts->input) {
